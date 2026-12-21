@@ -1,0 +1,41 @@
+name: Update living studio
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Netherlands local time, including daylight-saving changes.
+    - cron: '17 7,10,12,15,17,20,22 * * *'
+      timezone: Europe/Amsterdam
+
+permissions:
+  contents: write
+
+concurrency:
+  group: xiiSas-living-studio
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout profile
+        uses: actions/checkout@v4
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install graphics dependency
+        run: python -m pip install 'Pillow>=11.0,<13'
+      - name: Build current studio GIF
+        run: python scripts/build_studio.py
+      - name: Commit only if the appearance changed
+        run: |
+          git add README.md assets/studio.gif assets/state.json
+          if git diff --cached --quiet; then
+            echo "No change in time-of-day or weather."
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Update living studio for time and weather'
+          git push
